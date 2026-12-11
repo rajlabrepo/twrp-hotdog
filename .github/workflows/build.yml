@@ -31,7 +31,6 @@ jobs:
         run: |
           mkdir -p twrp/device/oneplus
           cp -r device-tree twrp/device/oneplus/hotdog
-          git clone --depth=1 -b android-12.1 https://github.com/TeamWin/android_device_qcom_twrp-common twrp/device/qcom/twrp-common
       - name: Build recovery
         run: |
           cd twrp
