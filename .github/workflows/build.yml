@@ -31,6 +31,12 @@ jobs:
         run: |
           mkdir -p twrp/device/oneplus
           cp -r device-tree twrp/device/oneplus/hotdog
+      - name: Apply decryption patches
+        run: |
+          cd twrp/system/vold && git apply $GITHUB_WORKSPACE/patches/0001-vold-metadata-options-format-from-prop.patch
+          cd $GITHUB_WORKSPACE/twrp/bootable/recovery && git apply $GITHUB_WORKSPACE/patches/0002-twrp-resetprops-options-format-default-1.patch
+          cd $GITHUB_WORKSPACE/twrp/system/extras && git apply $GITHUB_WORKSPACE/patches/0003-libfscrypt-bypass-policy-ioctl.patch
+          echo "All decryption patches applied"
       - name: Build recovery
         run: |
           cd twrp

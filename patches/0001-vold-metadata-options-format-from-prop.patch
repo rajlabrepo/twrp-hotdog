@@ -1,0 +1,26 @@
+diff --git a/MetadataCrypt.cpp b/MetadataCrypt.cpp
+--- a/MetadataCrypt.cpp
++++ b/MetadataCrypt.cpp
+@@ -246,13 +246,11 @@ bool e4crypt_mount_metadata_encrypted(const std::string& mount_point,
+         return false;
+     }
+ 
+-    unsigned int options_format_version = 1;
+-    {
+-        EncryptionOptions options;
+-        if (!ParseOptions(data_rec->encryption_options, &options)) {
+-            LOG(ERROR) << "Unable to parse encryption options for " << DATA_MNT_POINT ": "
+-                       << data_rec->encryption_options;
+-        }
+-        options_format_version = options.version;
+-    }
++    // AOSP semantics: dm-default-key options format comes from the ROM
++    // property, not the FBE policy version. Devices that shipped on
++    // Android 10 (API 29) use legacy format 1 unless the ROM forces 2
++    // via ro.crypto.dm_default_key.options_format.version in vendor
++    // build.prop (preserved by TWRP ResetProps). Default 1.
++    unsigned int options_format_version = android::base::GetUintProperty(
++            "ro.crypto.dm_default_key.options_format.version", 1);
+ 
+     CryptoOptions options;
+     if (options_format_version == 1) {

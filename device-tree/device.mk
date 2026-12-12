@@ -59,15 +59,7 @@ PRODUCT_PACKAGES_ENG += \
 
 PRODUCT_BUILD_RECOVERY_IMAGE := true
 
-# Crypto (FBE v2, ported from AXP/sfX tree device.mk 2026-12-11;
-# forces FBE v2 regardless of shipping API level)
-PRODUCT_PROPERTY_OVERRIDES += \
-        ro.crypto.volume.metadata.method=dm-default-key \
-        ro.crypto.dm_default_key.options_format.version=2
-
-# Adoptable storage / volume encryption modes (AXP tree; wrappedkey_v0
-# intentionally NOT applied - phone crDroid fstab does not use it, test-note)
-PRODUCT_PROPERTY_OVERRIDES += \
-        ro.crypto.volume.contents_mode=aes-256-xts \
-        ro.crypto.volume.filenames_mode=aes-256-cts \
-        ro.crypto.volume.options=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized
+# Crypto: no dm-default-key props forced here. The ROM decides via its
+# vendor build.prop (ResetProps); hotdog shipped on API 29, so legacy
+# options_format 1 is the default (see patches/0001, 0002). Forcing
+# options_format=2 (AXP tree) broke metadata decrypt on crDroid.
