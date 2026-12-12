@@ -19,7 +19,7 @@ diff --git a/MetadataCrypt.cpp b/MetadataCrypt.cpp
 +    // Android 10 (API 29) use legacy format 1 unless the ROM forces 2
 +    // via ro.crypto.dm_default_key.options_format.version in vendor
 +    // build.prop (preserved by TWRP ResetProps). Default 1.
-+    unsigned int options_format_version = android::base::GetUintProperty(
++    unsigned int options_format_version = android::base::GetUintProperty<unsigned int>(
 +            "ro.crypto.dm_default_key.options_format.version", 1);
  
      CryptoOptions options;
