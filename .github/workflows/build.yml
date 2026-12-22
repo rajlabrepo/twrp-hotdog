@@ -44,8 +44,14 @@ jobs:
           source build/envsetup.sh
           lunch twrp_hotdog-eng
           mka -j$(nproc --all) adbd recoveryimage
-      - name: Upload recovery image
+      - name: Make dual-slot flashable zip
+        run: |
+          bash tools/make-flashable-zip.sh twrp/out/target/product/hotdog/recovery.img $GITHUB_WORKSPACE/TWRP-hotdog-Billumia.zip
+          md5sum twrp/out/target/product/hotdog/recovery.img $GITHUB_WORKSPACE/TWRP-hotdog-Billumia.zip
+      - name: Upload recovery image and flashable zip
         uses: actions/upload-artifact@v7
         with:
           name: recovery-hotdog
-          path: twrp/out/target/product/hotdog/recovery.img
+          path: |
+            twrp/out/target/product/hotdog/recovery.img
+            TWRP-hotdog-Billumia.zip
