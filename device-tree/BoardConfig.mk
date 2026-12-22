@@ -119,6 +119,7 @@ BOARD_QTI_DYNAMIC_PARTITIONS_PARTITION_LIST := \
 	system \
 	system_ext \
 	vendor \
+	vendor_dlkm \
 	product \
 	odm
 
@@ -170,7 +171,7 @@ TW_Y_OFFSET := 80
 TW_H_OFFSET := -80
 TW_EXCLUDE_DEFAULT_USB_INIT := true
 TW_EXCLUDE_TWRPAPP := true
-TW_EXTRA_LANGUAGES := true
+TW_EXTRA_LANGUAGES := false
 TW_HAS_EDL_MODE := true
 TW_INCLUDE_NTFS_3G := true
 TW_INPUT_BLACKLIST := "hbtp_vm"
@@ -191,17 +192,8 @@ TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += \
 # hotdog has an own recovery partition
 TW_HAS_RECOVERY_PARTITION := true
 
-# TWRP Debug Flags
+# TWRP Debug Flags (v6: debug tools removed, smaller/faster ramdisk)
 TARGET_USES_LOGD := true
-#TWRP_EVENT_LOGGING := true
-TWRP_INCLUDE_LOGCAT := true
-
-# deeper debug options
-TW_CRYPTO_SYSTEM_VOLD_DEBUG := true
-TARGET_RECOVERY_DEVICE_MODULES += debuggerd
-TW_RECOVERY_ADDITIONAL_RELINK_FILES += $(TARGET_OUT_EXECUTABLES)/debuggerd
-TARGET_RECOVERY_DEVICE_MODULES += strace
-RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/strace
 
 # required as otherwise touch is not working at all!
 TW_NO_SCREEN_BLANK := true

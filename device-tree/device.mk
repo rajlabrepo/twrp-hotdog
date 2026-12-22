@@ -20,6 +20,7 @@ AB_OTA_PARTITIONS += \
 	system \
 	system_ext \
 	vendor \
+	vendor_dlkm \
 	vbmeta \
 	dtbo
 

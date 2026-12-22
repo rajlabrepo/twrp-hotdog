@@ -48,9 +48,7 @@ on init
     mkdir /dev/fscklogs 0770 root system
 
 on boot
-    setprop sys.usb.config adb
     start health-hal-2-1
-    start adbd
     chmod 0777 /system/bin/unified-script.sh
     start unified-script
     chmod 0777 /system/bin/make-fake-partitions-service.sh
