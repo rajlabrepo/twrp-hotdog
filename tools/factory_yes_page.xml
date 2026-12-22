@@ -1,0 +1,49 @@
+		<page name="factoryreset_yes">
+			<template name="page"/>
+			<text style="text_l">
+				<placement x="%col1_x_header%" y="%row3_header_y%"/>
+				<text>{@factory_reset_hdr=Factory Reset}</text>
+			</text>
+			<text style="text_m_accent">
+				<placement x="%center_x%" y="%row4_y%" placement="5"/>
+				<text>{@factory_reset1=Wipes Data, Cache, and Dalvik}</text>
+			</text>
+			<text style="text_m">
+				<placement x="%center_x%" y="%row8_y%" placement="5"/>
+				<text>{@yes_continue=Type yes to continue.  Press back to cancel.}</text>
+			</text>
+			<input>
+				<placement x="%indent%" y="%row10_y%" w="%content_width%" h="%input_height%"/>
+				<text>%tw_confirm_factory%</text>
+				<data name="tw_confirm_factory"/>
+				<restrict minlen="3" maxlen="3" allow="yes"/>
+				<action function="page">factoryreset_confirm</action>
+			</input>
+			<fill color="%accent_color%">
+				<placement x="%indent%" y="row11_y" w="%content_width%" h="input_line_width"/>
+			</fill>
+			<template name="keyboardtemplate"/>
+			<action>
+				<touch key="back"/>
+				<action function="page">wipe</action>
+			</action>
+		</page>
+
+		<page name="factoryreset_confirm">
+			<action>
+				<condition var1="tw_confirm_factory" op="=" var2="yes"/>
+				<actions>
+					<action function="set">tw_back=wipe</action>
+					<action function="set">tw_action=wipe</action>
+					<action function="set">tw_action_param=data</action>
+					<action function="set">tw_action_text1={@factory_resetting=Factory Reset...}</action>
+					<action function="set">tw_complete_text1={@factory_reset_complete=Factory Reset Complete}</action>
+					<action function="page">action_page</action>
+				</actions>
+			</action>
+			<action>
+				<condition var1="tw_confirm_factory" op="!=" var2="yes"/>
+				<action function="page">factoryreset_yes</action>
+			</action>
+		</page>
+
