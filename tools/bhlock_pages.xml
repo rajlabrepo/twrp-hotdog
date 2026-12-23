@@ -16,9 +16,19 @@
 			</text>
 			<text style="text_m_accent">
 				<placement x="%center_x%" y="%row2_y%" placement="5"/>
-				<text>Enter recovery PIN:</text>
+				<text>Enter recovery lock:</text>
 			</text>
+			<button style="main_button_half_height_full_width">
+				<condition var1="tw_bh_type" op="=" var2="gesture"/>
+				<placement x="%indent%" y="%row10_y%"/>
+				<text>Draw Gesture</text>
+				<actions>
+					<action function="bhlock">gesture_clear</action>
+					<action function="page">bhlock_gesture</action>
+				</actions>
+			</button>
 			<input>
+				<condition var1="tw_bh_type" op="!=" var2="gesture"/>
 				<placement x="%indent%" y="%row3_input_y%" w="%content_width%" h="%input_height%"/>
 				<text>%tw_bh_display%</text>
 				<data name="tw_bh_pin" mask="*" maskvariable="tw_bh_display"/>
@@ -88,12 +98,32 @@
 			<button style="main_button_half_height_full_width">
 				<placement x="%indent%" y="%row10_y%"/>
 				<text>Set / Change Recovery PIN</text>
-				<action function="page">bhlock_set</action>
+				<actions>
+					<action function="set">tw_bh_newtype=pin</action>
+					<action function="page">bhlock_set</action>
+				</actions>
+			</button>
+			<button style="main_button_half_height_full_width">
+				<placement x="%indent%" y="%row12_y%"/>
+				<text>Set / Change Recovery Password</text>
+				<actions>
+					<action function="set">tw_bh_newtype=password</action>
+					<action function="page">bhlock_set</action>
+				</actions>
+			</button>
+			<button style="main_button_half_height_full_width">
+				<placement x="%indent%" y="%row14_y%"/>
+				<text>Set / Change Recovery Gesture</text>
+				<actions>
+					<action function="set">tw_bh_newtype=gesture</action>
+					<action function="bhlock">gesture_clear</action>
+					<action function="page">bhlock_gesture_set</action>
+				</actions>
 			</button>
 			<button style="main_button_half_height_full_width">
 				<condition var1="tw_bh_lock_set" var2="1"/>
-				<placement x="%indent%" y="%row12_y%"/>
-				<text>Remove Recovery PIN</text>
+				<placement x="%indent%" y="%row16_y%"/>
+				<text>Remove Recovery Lock</text>
 				<actions>
 					<action function="bhlock">remove</action>
 					<action function="page">bhlock_settings</action>
@@ -178,3 +208,204 @@
 			</action>
 		</page>
 
+
+		<page name="bhlock_gesture">
+			<template name="page"/>
+			<text style="text_l">
+				<placement x="%col1_x_header%" y="%row3_header_y%"/>
+				<text>Recovery Lock</text>
+			</text>
+			<text style="text_m_accent">
+				<placement x="%center_x%" y="%row2_y%" placement="5"/>
+				<text>Tap gesture points in order: %tw_bh_display%</text>
+			</text>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row6_y%"/>
+				<text>1</text>
+				<action function="bhlock">gesture_add:1</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row6_y%"/>
+				<text>2</text>
+				<action function="bhlock">gesture_add:2</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row6_y%"/>
+				<text>3</text>
+				<action function="bhlock">gesture_add:3</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row9_y%"/>
+				<text>4</text>
+				<action function="bhlock">gesture_add:4</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row9_y%"/>
+				<text>5</text>
+				<action function="bhlock">gesture_add:5</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row9_y%"/>
+				<text>6</text>
+				<action function="bhlock">gesture_add:6</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row12_y%"/>
+				<text>7</text>
+				<action function="bhlock">gesture_add:7</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row12_y%"/>
+				<text>8</text>
+				<action function="bhlock">gesture_add:8</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row12_y%"/>
+				<text>9</text>
+				<action function="bhlock">gesture_add:9</action>
+			</button>
+			<button style="main_button_half_height">
+				<placement x="%indent%" y="%row16_y%"/>
+				<text>Clear</text>
+				<action function="bhlock">gesture_clear</action>
+			</button>
+			<button style="main_button_half_height">
+				<placement x="%center_x%" y="%row16_y%"/>
+				<text>Done</text>
+				<action function="page">bhlock_try</action>
+			</button>
+		</page>
+
+		<page name="bhlock_gesture_set">
+			<template name="page"/>
+			<text style="text_l">
+				<placement x="%col1_x_header%" y="%row3_header_y%"/>
+				<text>Recovery Lock</text>
+			</text>
+			<text style="text_m_accent">
+				<placement x="%center_x%" y="%row2_y%" placement="5"/>
+				<text>Tap new gesture (4+ points): %tw_bh_display%</text>
+			</text>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row6_y%"/>
+				<text>1</text>
+				<action function="bhlock">gesture_add:1</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row6_y%"/>
+				<text>2</text>
+				<action function="bhlock">gesture_add:2</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row6_y%"/>
+				<text>3</text>
+				<action function="bhlock">gesture_add:3</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row9_y%"/>
+				<text>4</text>
+				<action function="bhlock">gesture_add:4</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row9_y%"/>
+				<text>5</text>
+				<action function="bhlock">gesture_add:5</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row9_y%"/>
+				<text>6</text>
+				<action function="bhlock">gesture_add:6</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row12_y%"/>
+				<text>7</text>
+				<action function="bhlock">gesture_add:7</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row12_y%"/>
+				<text>8</text>
+				<action function="bhlock">gesture_add:8</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row12_y%"/>
+				<text>9</text>
+				<action function="bhlock">gesture_add:9</action>
+			</button>
+			<button style="main_button_half_height">
+				<placement x="%indent%" y="%row16_y%"/>
+				<text>Clear</text>
+				<action function="bhlock">gesture_clear</action>
+			</button>
+			<button style="main_button_half_height">
+				<placement x="%center_x%" y="%row16_y%"/>
+				<text>Done</text>
+				<action function="page">bhlock_gesture_set2</action>
+			</button>
+		</page>
+
+		<page name="bhlock_gesture_set2">
+			<template name="page"/>
+			<text style="text_l">
+				<placement x="%col1_x_header%" y="%row3_header_y%"/>
+				<text>Recovery Lock</text>
+			</text>
+			<text style="text_m_accent">
+				<placement x="%center_x%" y="%row2_y%" placement="5"/>
+				<text>Tap gesture again: %tw_bh_display2%</text>
+			</text>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row6_y%"/>
+				<text>1</text>
+				<action function="bhlock">gesture_add2:1</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row6_y%"/>
+				<text>2</text>
+				<action function="bhlock">gesture_add2:2</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row6_y%"/>
+				<text>3</text>
+				<action function="bhlock">gesture_add2:3</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row9_y%"/>
+				<text>4</text>
+				<action function="bhlock">gesture_add2:4</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row9_y%"/>
+				<text>5</text>
+				<action function="bhlock">gesture_add2:5</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row9_y%"/>
+				<text>6</text>
+				<action function="bhlock">gesture_add2:6</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%indent%" y="%row12_y%"/>
+				<text>7</text>
+				<action function="bhlock">gesture_add2:7</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col2_x%" y="%row12_y%"/>
+				<text>8</text>
+				<action function="bhlock">gesture_add2:8</action>
+			</button>
+			<button style="button_quarter_width">
+				<placement x="%btn4_col3_x%" y="%row12_y%"/>
+				<text>9</text>
+				<action function="bhlock">gesture_add2:9</action>
+			</button>
+			<button style="main_button_half_height">
+				<placement x="%indent%" y="%row16_y%"/>
+				<text>Clear</text>
+				<action function="bhlock">gesture_clear2</action>
+			</button>
+			<button style="main_button_half_height">
+				<placement x="%center_x%" y="%row16_y%"/>
+				<text>Done</text>
+				<action function="page">bhlock_set_try</action>
+			</button>
+		</page>

@@ -110,3 +110,64 @@ new = ('\t// Billumia recovery lock: own PIN gate before decrypt and main GUI.\n
 assert old in s and 'bhlock' not in s
 s = s.replace(old, new, 1)
 p.write_text(s); print('bhlock boot gate OK')
+
+# 5. Kolkata timezone: GUI list entry + matching defaults (not prop-only).
+#    setguitimezone builds Zone + ":" + offset -> IST-5 + :30 = IST-5:30.
+p = rec / 'data.cpp'; s = p.read_text()
+s = s.replace('mPersist.SetValue(TW_TIME_ZONE_GUISEL, "IST-5:30");',
+              'mPersist.SetValue(TW_TIME_ZONE_GUISEL, "IST-5;ISTDT");')
+s = s.replace('mPersist.SetValue(TW_TIME_ZONE_GUIOFFSET, "0");',
+              'mPersist.SetValue(TW_TIME_ZONE_GUIOFFSET, "30");')
+assert 'IST-5;ISTDT' in s and 'TW_TIME_ZONE_GUIOFFSET, "30"' in s
+p.write_text(s); print('timezone defaults OK')
+p = rec / 'gui/theme/common/portrait.xml'; s = p.read_text()
+anchor = '<listitem name="{@utcp6=(UTC +6) Almaty, Dhaka, Colombo}">TASHST-6;TASHDT</listitem>'
+assert anchor in s and 'Kolkata' not in s
+s = s.replace(anchor, '<listitem name="(UTC +5:30) Kolkata, New Delhi">IST-5;ISTDT</listitem>\n\t\t\t\t' + anchor, 1)
+# 6. Factory Reset spacing: half-height button is 192px; row18a+192 overlaps
+#    row20. Move Advanced/Format up to row17a, Factory down to row21a.
+s = s.replace('<placement x="%indent%" y="%row18a_y%"/>\n\t\t\t\t<text>{@advanced_wipe_btn=Advanced Wipe}</text>',
+              '<placement x="%indent%" y="%row17a_y%"/>\n\t\t\t\t<text>{@advanced_wipe_btn=Advanced Wipe}</text>', 1)
+s = s.replace('<placement x="%center_x%" y="%row18a_y%"/>\n\t\t\t\t<text>{@format_data_btn=Format Data}</text>',
+              '<placement x="%center_x%" y="%row17a_y%"/>\n\t\t\t\t<text>{@format_data_btn=Format Data}</text>', 1)
+s = s.replace('<placement x="%indent%" y="%row20_y%"/>\n\t\t\t\t<text>{@factory_reset_hdr=Factory Reset}</text>',
+              '<placement x="%indent%" y="%row21a_y%"/>\n\t\t\t\t<text>{@factory_reset_hdr=Factory Reset}</text>', 1)
+assert 'Kolkata, New Delhi' in s
+p.write_text(s); print('timezone list + factory spacing OK')
+
+# 7. Advanced Wipe: logical (super) partitions must stay wipeable in GUI.
+#    Prepare_Super_Volume called Set_Can_Be_Wiped(false), overriding
+#    wipeingui in twrp.flags -> System/Vendor/etc missing from list.
+p = rec / 'partitionmanager.cpp'; s = p.read_text()
+old = '\ttwrpPart->Set_Can_Be_Backed_Up(false);\n\ttwrpPart->Set_Can_Be_Wiped(false);'
+assert old in s
+s = s.replace(old, '\ttwrpPart->Set_Can_Be_Backed_Up(false);\n\t// Billumia: keep wipeingui from twrp.flags for logical partitions', 1)
+p.write_text(s); print('super wipe OK')
+
+# 8. Metadata must never be a wipe tick (metadata-encryption keys live there).
+p = rec / 'partition.cpp'; s = p.read_text()
+old = '\t} else if (Mount_Point == "/metadata") {\n\t\t\tDisplay_Name = "Metadata";'
+assert old in s
+s = s.replace(old, '\t} else if (Mount_Point == "/metadata") {\n\t\t\tWipe_Available_in_GUI = false;\n\t\t\tCan_Be_Wiped = false;\n\t\t\tDisplay_Name = "Metadata";', 1)
+p.write_text(s); print('metadata wipe guard OK')
+
+# 9. Manage Partitions entry in TWRP Advanced page (TWRP UI, OrangeFox feature):
+#    opens Advanced Wipe list where Repair/Change File System lives.
+p = rec / 'gui/theme/common/portrait.xml'; s = p.read_text()
+anchor = '<listitem name="{@reload_theme_btn=Reload Theme}">'
+assert anchor in s and 'Manage Partitions' not in s
+s = s.replace(anchor, '''<listitem name="Manage Partitions">
+\t\t\t\t\t<actions>
+\t\t\t\t\t\t<action function="set">partitionlisterror=0</action>
+\t\t\t\t\t\t<action function="page">advancedwipe</action>
+\t\t\t\t\t</actions>
+\t\t\t\t</listitem>
+\t\t\t\t''' + anchor, 1)
+p.write_text(s); print('manage partitions OK')
+
+# 10. Dalvik label: A/B has no cache partition; Dalvik/Cache is one entry.
+p = rec / 'gui/theme/common/languages/en.xml'; s = p.read_text()
+import re as _re
+s2 = _re.sub(r'(<string name="dalvik">)[^<]*(</string>)', r'\g<1>Dalvik / Cache\g<2>', s)
+assert s2 != s, 'dalvik string not found'
+p.write_text(s2); print('dalvik/cache label OK')

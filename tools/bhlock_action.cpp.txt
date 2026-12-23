@@ -100,21 +100,43 @@ bool bh_mount_metadata() {
 	}
 	return true;
 }
-bool bh_read(std::string& salt_hex, std::string& hash_hex) {
+bool bh_read(std::string& salt_hex, std::string& hash_hex, std::string* type_out = nullptr) {
 	bh_mount_metadata();
 	std::ifstream in(BH_LOCK_FILE);
-	std::string ver;
-	if (!(in >> ver >> salt_hex >> hash_hex)) return false;
-	return ver == "v1" && salt_hex.size() == 32 && hash_hex.size() == 64;
+	std::string ver, type = "pin";
+	if (!(in >> ver)) return false;
+	if (ver == "v2") { if (!(in >> type >> salt_hex >> hash_hex)) return false; }
+	else if (ver == "v1") { if (!(in >> salt_hex >> hash_hex)) return false; }
+	else return false;
+	if (type_out) *type_out = type;
+	return salt_hex.size() == 32 && hash_hex.size() == 64;
 }
 } // namespace
 
 int GUIAction::bhlock(std::string arg)
 {
 	DataManager::SetValue("tw_bh_result", "fail");
+	if (arg.rfind("gesture_add", 0) == 0) {
+		std::string cur; bool second = arg.size() > 11 && arg[11] == '2';
+		std::string var = second ? "tw_bh_pin2" : "tw_bh_pin";
+		DataManager::GetValue(var, cur);
+		if (cur.size() < 32) cur += arg.substr(arg.size() - 1);
+		DataManager::SetValue(var, cur);
+		DataManager::SetValue(second ? "tw_bh_display2" : "tw_bh_display", std::string(cur.size(), '*'));
+		DataManager::SetValue("tw_bh_result", "ok");
+		return 0;
+	}
+	if (arg == "gesture_clear" || arg == "gesture_clear2") {
+		bool second = arg == "gesture_clear2";
+		DataManager::SetValue(second ? "tw_bh_pin2" : "tw_bh_pin", "");
+		DataManager::SetValue(second ? "tw_bh_display2" : "tw_bh_display", "");
+		DataManager::SetValue("tw_bh_result", "ok");
+		return 0;
+	}
 	if (arg == "check") {
-		std::string s, h;
-		DataManager::SetValue("tw_bh_lock_set", bh_read(s, h) ? 1 : 0);
+		std::string s, h, type = "pin";
+		DataManager::SetValue("tw_bh_lock_set", bh_read(s, h, &type) ? 1 : 0);
+		DataManager::SetValue("tw_bh_type", type);
 		DataManager::SetValue("tw_bh_result", "ok");
 		return 0;
 	}
@@ -149,11 +171,13 @@ int GUIAction::bhlock(std::string arg)
 		close(fd);
 		std::ofstream out(BH_LOCK_FILE, std::ios::trunc);
 		if (!out) return 0;
-		out << "v1 " << bh_hex(salt, 16) << " " << bh_hash(salt, pin) << "\n";
+		std::string type; DataManager::GetValue("tw_bh_newtype", type);
+		if (type != "password" && type != "gesture") type = "pin";
+		out << "v2 " << type << " " << bh_hex(salt, 16) << " " << bh_hash(salt, pin) << "\n";
 		out.close();
 		chmod(BH_LOCK_FILE, 0600);
 		sync();
-		LOGINFO("Recovery lock PIN set\n");
+		LOGINFO("Recovery lock set\n");
 		DataManager::SetValue("tw_bh_lock_set", 1);
 		DataManager::SetValue("tw_bh_result", "ok");
 		return 0;
