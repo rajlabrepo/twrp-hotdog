@@ -26,7 +26,7 @@ ui_print "      TT      W  W W  W  R   R      P"
 ui_print "      TT       WW   WW   R    R     P"
 ui_print ""
 ui_print "        Recovery for OnePlus 7T Pro (hotdog)"
-ui_print "        by Billu Miyan"
+ui_print "        by Billumia"
 ui_print "        Installing to both slots..."
 ui_print "=================================================="
 DEVICE=\$(getprop ro.product.device)
