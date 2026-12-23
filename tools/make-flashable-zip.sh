@@ -19,12 +19,11 @@ ZIPFILE=\$3
 ui_print() { echo "ui_print \$1" > /proc/self/fd/\$OUTFD; echo "ui_print" > /proc/self/fd/\$OUTFD; }
 abort() { ui_print "ERROR: \$1"; exit 1; }
 ui_print "=================================================="
-ui_print "  TTTTTTTTTT  W       W  RRRRRRRR   PPPPPPPP"
-ui_print "      TT      W       W  R       R  P       P"
-ui_print "      TT      W   W   W  RRRRRRRR   PPPPPPPP"
-ui_print "      TT      W  W W  W  R   R      P"
-ui_print "      TT       WW   WW   R    R     P"
-ui_print ""
+ui_print '  _____ __        __ ____  ____'
+ui_print ' |_   _|\\ \\      / /|  _ \\|  _ \\'
+ui_print '   | |   \\ \\ /\\ / / | |_) | |_) |'
+ui_print '   | |    \\ V  V /  |  _ <|  __/'
+ui_print '   |_|     \\_/\\_/   |_| \\_\\_|'
 ui_print "        Recovery for OnePlus 7T Pro (hotdog)"
 ui_print "        by Billumia"
 ui_print "        Installing to both slots..."
