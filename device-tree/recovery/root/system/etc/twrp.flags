@@ -6,6 +6,10 @@
 /vendor_image    emmc     /dev/block/bootdevice/by-name/vendor         flags=slotselect
 /vendor_dlkm_image emmc   /dev/block/mapper/vendor_dlkm                flags=slotselect;display="Vendor_DLKM";backup=1;flashimg=1
 
+/system_ext      ext4     /dev/block/bootdevice/by-name/system_ext     flags=slotselect;display="System_EXT";backup=0;wipeingui
+/product         ext4     /dev/block/bootdevice/by-name/product        flags=slotselect;display="Product";backup=0;wipeingui
+/odm             ext4     /dev/block/bootdevice/by-name/odm            flags=slotselect;display="ODM";backup=0;wipeingui
+/vendor_dlkm     ext4     /dev/block/mapper/vendor_dlkm                flags=slotselect;display="Vendor_DLKM";backup=0;wipeingui
 /system_root     ext4     /dev/block/bootdevice/by-name/system         flags=slotselect;backup=0;wipeingui
 /system_image    emmc     /dev/block/bootdevice/by-name/system         flags=slotselect;backup=1
 /product_image   emmc     /dev/block/bootdevice/by-name/product        flags=backup=1;flashimg=1;display="Product Image"
