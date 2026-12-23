@@ -14,7 +14,7 @@ jobs:
       - name: Install packages
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev gcc-multilib g++-multilib libc6-dev-i386 lib32ncurses5-dev x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig bc cpio python3
+          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev gcc-multilib g++-multilib libc6-dev-i386 lib32ncurses5-dev x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig bc cpio python3 ccache
       - name: Install repo tool
         run: |
           mkdir -p ~/bin
@@ -22,6 +22,13 @@ jobs:
           chmod a+x ~/bin/repo
           git config --global user.name "Billumia"
           git config --global user.email "billumia@users.noreply.github.com"
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: twrp-ccache-${{ hashFiles('tools/apply-fixes.py', 'patches/**', 'device-tree/**') }}
+          restore-keys: |
+            twrp-ccache-
       - name: Sync TWRP source
         run: |
           mkdir twrp && cd twrp
@@ -42,9 +49,16 @@ jobs:
         run: |
           cd twrp
           export ALLOW_MISSING_DEPENDENCIES=true
+          export USE_CCACHE=1
+          export CCACHE_DIR=$HOME/.ccache
+          export CCACHE_EXEC=/usr/bin/ccache
+          export CCACHE_COMPRESS=1
+          mkdir -p $CCACHE_DIR
+          if command -v ccache >/dev/null; then ccache -M 8G; ccache -z; fi
           source build/envsetup.sh
           lunch twrp_hotdog-eng
           mka -j$(nproc --all) adbd recoveryimage
+          if command -v ccache >/dev/null; then ccache -s; fi
       - name: Make dual-slot flashable zip
         run: |
           bash tools/make-flashable-zip.sh twrp/out/target/product/hotdog/recovery.img $GITHUB_WORKSPACE/TWRP-hotdog-Billumia.zip
