@@ -171,3 +171,123 @@ import re as _re
 s2 = _re.sub(r'(<string name="dalvik">)[^<]*(</string>)', r'\g<1>Dalvik / Cache\g<2>', s)
 assert s2 != s, 'dalvik string not found'
 p.write_text(s2); print('dalvik/cache label OK')
+
+# 11. Kolkata self-contained: value IST-5:30 in one piece. Old .twrps with
+#     offset 0 made IST-5 (+5:00, clock 30 min behind). List value carries
+#     minutes; setguitimezone must not append offset again; old saved
+#     IST-5/IST-5ISTDT migrated on load.
+p = rec / 'data.cpp'; s = p.read_text()
+s = s.replace('mPersist.SetValue(TW_TIME_ZONE_GUISEL, "IST-5;ISTDT");',
+              'mPersist.SetValue(TW_TIME_ZONE_GUISEL, "IST-5:30;ISTDT");')
+s = s.replace('mPersist.SetValue(TW_TIME_ZONE_GUIOFFSET, "30");',
+              'mPersist.SetValue(TW_TIME_ZONE_GUIOFFSET, "0");')
+assert 'IST-5:30;ISTDT' in s
+old = """void DataManager::update_tz_environment_variables(void)
+{
+\tstring TZ = GetStrValue(TW_TIME_ZONE_VAR);"""
+new = """void DataManager::update_tz_environment_variables(void)
+{
+\tstring TZ = GetStrValue(TW_TIME_ZONE_VAR);
+\t// Billumia: migrate half-hour-broken Kolkata values from old settings.
+\tif (TZ == "IST-5" || TZ == "IST-5ISTDT" || TZ == "IST-5:0") {
+\t\tTZ = "IST-5:30";
+\t\tSetValue(TW_TIME_ZONE_VAR, TZ);
+\t\tSetValue(TW_TIME_ZONE_GUISEL, "IST-5:30;ISTDT");
+\t\tSetValue(TW_TIME_ZONE_GUIOFFSET, "0");
+\t}"""
+assert old in s
+s = s.replace(old, new, 1)
+p.write_text(s); print('kolkata self-contained OK')
+p = rec / 'gui/action.cpp'; s = p.read_text()
+old = '\tif (offset != "0")\n\t\tNewTimeZone += ":" + offset;'
+assert old in s
+s = s.replace(old, '\tif (offset != "0" && Zone.find(\':\') == string::npos)\n\t\tNewTimeZone += ":" + offset;', 1)
+p.write_text(s); print('setguitimezone colon guard OK')
+p = rec / 'gui/theme/common/portrait.xml'; s = p.read_text()
+assert '>IST-5;ISTDT</listitem>' in s
+s = s.replace('>IST-5;ISTDT</listitem>', '>IST-5:30;ISTDT</listitem>', 1)
+p.write_text(s); print('kolkata list value OK')
+
+# 12. Metadata wipe tick: vendor fstab processed second re-applied
+#     formattable after step 8 guard. Block at flag level + post-processing
+#     + wipe list generation (three layers).
+p = rec / 'partition.cpp'; s = p.read_text()
+old = """void TWPartition::Apply_TW_Flag(const unsigned flag, const char* str, const bool val) {
+\tswitch (flag) {"""
+new = """void TWPartition::Apply_TW_Flag(const unsigned flag, const char* str, const bool val) {
+\t// Billumia: /metadata holds metadata-encryption keys; never wipeable,
+\t// whatever any fstab (incl. vendor fstab.qcom) claims.
+\tif (Mount_Point == "/metadata" && val &&
+\t    (flag == TWFLAG_WIPEINGUI || flag == TWFLAG_FORMATTABLE ||
+\t     flag == TWFLAG_CANBEWIPED || flag == TWFLAG_WIPEDURINGFACTORYRESET))
+\t\treturn;
+\tswitch (flag) {"""
+assert old in s
+s = s.replace(old, new, 1)
+old = """void TWPartition::Partition_Post_Processing(bool Display_Error) {
+\tif (Mount_Point == "/data")"""
+new = """void TWPartition::Partition_Post_Processing(bool Display_Error) {
+\tif (Mount_Point == "/metadata") {
+\t\tWipe_Available_in_GUI = false;
+\t\tCan_Be_Wiped = false;
+\t\tWipe_During_Factory_Reset = false;
+\t}
+\tif (Mount_Point == "/data")"""
+assert old in s
+s = s.replace(old, new, 1)
+p.write_text(s); print('metadata flag guard OK')
+p = rec / 'partitionmanager.cpp'; s = p.read_text()
+old = '\t\t\tif ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition) {'
+assert old in s
+s = s.replace(old, '\t\t\tif ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition && (*iter)->Mount_Point != "/metadata") {', 1)
+p.write_text(s); print('metadata wipe-list guard OK')
+
+# 13. USB pen drive: after UMS export attempt the OTG node disappears and
+#     remount spammed mount.ntfs ERROR 11. Quiet when device node absent;
+#     never export the removable OTG device itself via mass_storage.
+p = rec / 'partition.cpp'; s = p.read_text()
+old = """\tFind_Actual_Block_Device();
+
+\t// Check the current file system before mounting
+\tCheck_FS_Type();"""
+new = """\tFind_Actual_Block_Device();
+
+\tif (Removable && !Actual_Block_Device.empty() &&
+\t    !TWFunc::Path_Exists(Actual_Block_Device)) {
+\t\tIs_Present = false;
+\t\tLOGINFO("Removable device %s not present, skipping mount of %s\\n",
+\t\t\tActual_Block_Device.c_str(), Mount_Point.c_str());
+\t\treturn false;
+\t}
+
+\t// Check the current file system before mounting
+\tCheck_FS_Type();"""
+assert old in s
+s = s.replace(old, new, 1)
+p.write_text(s); print('usb absent-node quiet OK')
+p = rec / 'partitionmanager.cpp'; s = p.read_text()
+old = """\tLOGINFO("USB mount '%s', '%s' > '%s'\\n", Partition_Path.c_str(), Part->Actual_Block_Device.c_str(), Lun_File.c_str());"""
+new = """\tif (Part->Removable) {
+\t\t// Billumia: OTG pen drive is a host device; exporting it back to
+\t\t// the PC via mass_storage kills its node and spams mount errors.
+\t\tLOGINFO("Refusing UMS export of removable storage '%s'\\n", Partition_Path.c_str());
+\t\tgui_err("unable_locate_storage=Unable to locate storage device.");
+\t\treturn false;
+\t}
+""" + old
+assert old in s
+s = s.replace(old, new, 1)
+p.write_text(s); print('usb ums removable guard OK')
+
+# 14. USB Storage header showed 0 MB: Free was stale from boot (pen drive
+#     plugged later). Refresh size before reading Free.
+p = rec / 'data.cpp'; s = p.read_text()
+old = """\tif (partition != NULL) {
+\t\tSetValue("tw_storage_display_name", partition->Storage_Name);"""
+new = """\tif (partition != NULL) {
+\t\tif (partition->Is_Storage)
+\t\t\tpartition->Update_Size(false);
+\t\tSetValue("tw_storage_display_name", partition->Storage_Name);"""
+assert old in s
+s = s.replace(old, new, 1)
+p.write_text(s); print('storage size refresh OK')
