@@ -501,3 +501,77 @@ old = '\tbh_timing("main-gui-start");\n\t// Launch the main GUI\n\tgui_start();'
 assert old in s, 'main gui anchor'
 s = s.replace(old, '\tbh_timing("main-gui-start");\n\tstd::thread(bh_staged_enable).detach();\n\t// Launch the main GUI\n\tgui_start();', 1)
 p.write_text(s); print('boot timing + staged enable OK')
+
+# 20. Settings double-load + data-size repeat walk (Sir order 2026-12-23
+#     19:20, taiyaari only until Sir approves build): live v12 log shows
+#     "Attempt to load settings" twice between decrypt-done and main GUI,
+#     each followed by a full /data folder-size walk (Data backup size
+#     56658MB printed 7 times in one boot; exact walk 3.5-4.8s warm,
+#     32.7s cold). Two causes:
+#     (a) twrp.cpp calls ReadSettingsFile() again in the super-partition
+#         branch right after the unconditional call; nothing changes
+#         settings in between, so the second load only repeats
+#         Mount_All_Storage + Output_Version sync + size walk.
+#     (b) SetBackupFolder (section 14) calls Update_Size on storage on
+#         every settings load, and Has_Data_Media walks the whole
+#         /data tree every time after the first deferred pass.
+#     Fix: drop the duplicate load; cache the exact data size for 60s
+#     so boot-time repeats reuse it. After 60s the next refresh walks
+#     again, so Backup/Wipe pages still get a fresh exact size.
+p = rec / 'twrp.cpp'; s = p.read_text()
+old = """\t\t\t\tif (!created)
+\t\t\t\t\tLOGERR("Unable to create log directory for TWRP\\n");
+\t\t\t}
+\t\t\tDataManager::ReadSettingsFile();"""
+new = """\t\t\t\tif (!created)
+\t\t\t\t\tLOGERR("Unable to create log directory for TWRP\\n");
+\t\t\t}
+\t\t\t// Billumia: settings already loaded above after decrypt;
+\t\t\t// loading again here only repeated storage mount + the
+\t\t\t// full /data size walk before the main screen."""
+assert old in s, 'duplicate ReadSettingsFile anchor not found'
+s = s.replace(old, new, 1)
+assert s.count('DataManager::ReadSettingsFile();') == 1, 'settings load count'
+p.write_text(s); print('settings double-load remove OK')
+
+p = rec / 'partition.cpp'; s = p.read_text()
+old = """\t\t\tstatic bool bh_first_data_size = true;
+\t\t\tif (bh_first_data_size) {
+\t\t\t\t// Billumia: defer exact folder walk; it froze the
+\t\t\t\t// screen 8-10s after PIN unlock. statfs approx now,
+\t\t\t\t// exact size on the next refresh (Backup page etc).
+\t\t\t\tbh_first_data_size = false;
+\t\t\t\tUsed = (Size > Free) ? (Size - Free) : 0;
+\t\t\t\tLOGINFO("Data size deferred walk, approx used %lluMB\\n",
+\t\t\t\t\t(unsigned long long)(Used / 1048576LLU));
+\t\t\t} else {
+\t\t\tUsed = backup_exclusions.Get_Folder_Size(Mount_Point);
+\t\t\t}"""
+new = """\t\t\t// Billumia: exact /data walk is seconds-long and boot
+\t\t\t// repeats it many times (settings load x2, backup folder,
+\t\t\t// staged details). Walk once, reuse for 60s, then walk
+\t\t\t// again so later pages still see a fresh exact size.
+\t\t\t// Before decrypt there is nothing exact to walk: approx.
+\t\t\tstatic unsigned long long bh_exact_used = 0;
+\t\t\tstatic long bh_exact_at_ms = 0;
+\t\t\tstruct timespec bh_now_ts;
+\t\t\tclock_gettime(CLOCK_MONOTONIC, &bh_now_ts);
+\t\t\tlong bh_now_ms = bh_now_ts.tv_sec * 1000 +
+\t\t\t\tbh_now_ts.tv_nsec / 1000000;
+\t\t\tif (bh_exact_used != 0 &&
+\t\t\t    bh_now_ms - bh_exact_at_ms < 60000) {
+\t\t\t\tUsed = bh_exact_used;
+\t\t\t\tLOGINFO("Data size reuse exact walk %lluMB\\n",
+\t\t\t\t\t(unsigned long long)(Used / 1048576LLU));
+\t\t\t} else if (Is_Encrypted && !Is_Decrypted) {
+\t\t\t\tUsed = (Size > Free) ? (Size - Free) : 0;
+\t\t\t\tLOGINFO("Data size deferred walk, approx used %lluMB\\n",
+\t\t\t\t\t(unsigned long long)(Used / 1048576LLU));
+\t\t\t} else {
+\t\t\t\tUsed = backup_exclusions.Get_Folder_Size(Mount_Point);
+\t\t\t\tbh_exact_used = Used;
+\t\t\t\tbh_exact_at_ms = bh_now_ms;
+\t\t\t}"""
+assert old in s, 'data size defer block not found for cache upgrade'
+s = s.replace(old, new, 1)
+p.write_text(s); print('data size exact-walk cache OK')
