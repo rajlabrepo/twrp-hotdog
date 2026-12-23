@@ -18,10 +18,17 @@ OUTFD=\$2
 ZIPFILE=\$3
 ui_print() { echo "ui_print \$1" > /proc/self/fd/\$OUTFD; echo "ui_print" > /proc/self/fd/\$OUTFD; }
 abort() { ui_print "ERROR: \$1"; exit 1; }
-ui_print "========================================"
-ui_print "  TWRP 3.7.1_12-0 for OnePlus 7T Pro"
-ui_print "  (hotdog) by Billumia"
-ui_print "========================================"
+ui_print "=================================================="
+ui_print "  TTTTTTTTTT  W       W  RRRRRRRR   PPPPPPPP"
+ui_print "      TT      W       W  R       R  P       P"
+ui_print "      TT      W   W   W  RRRRRRRR   PPPPPPPP"
+ui_print "      TT      W  W W  W  R   R      P"
+ui_print "      TT       WW   WW   R    R     P"
+ui_print ""
+ui_print "        TWRP Recovery for OnePlus 7T Pro (hotdog)"
+ui_print "        by Billu Miyan"
+ui_print "        Installing to both slots..."
+ui_print "=================================================="
 DEVICE=\$(getprop ro.product.device)
 case "\$DEVICE" in
   hotdog|OnePlus7TPro) ;;

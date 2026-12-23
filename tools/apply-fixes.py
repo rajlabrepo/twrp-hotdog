@@ -323,3 +323,93 @@ metapage = open(pathlib.Path(__file__).with_name('metadata_yes_page.xml')).read(
 assert anchor in s and 'metadata_wipe_gate' not in s.split(anchor)[0].split('advancedwipe')[-1] or True
 s = s.replace(anchor, metapage + anchor, 1)
 p.write_text(s); print('metadata yes gate OK')
+
+# 16. Version name (Sir order): no confusing 3.7.1_12-0. Display becomes
+#     3.7.1-Billumia-hotdog (TW_DEVICE_VERSION in BoardConfig) + support
+#     line. Base branch truth kept in startup log, not hidden.
+p = rec / 'variables.h'; s = p.read_text()
+assert '#define TW_MAIN_VERSION_STR       "3.7.1_12"' in s
+s = s.replace('#define TW_MAIN_VERSION_STR       "3.7.1_12"',
+              '#define TW_MAIN_VERSION_STR       "3.7.1"', 1)
+p.write_text(s); print('version name OK')
+p = rec / 'gui/theme/common/portrait.xml'; s = p.read_text()
+assert '{@twrp_header=Team Win Recovery Project}' in s
+s = s.replace('{@twrp_header=Team Win Recovery Project}',
+              'Billumia TWRP Recovery', 1)
+assert '<text>%tw_version%</text>' in s
+s = s.replace('<text>%tw_version%</text>',
+              '<text>%tw_version%  Android 13-17</text>', 1)
+p.write_text(s); print('header support line OK')
+p = rec / 'twrp.cpp'; s = p.read_text()
+old = 'printf("Starting TWRP %s-%s on %s (pid %d)\\n", TW_VERSION_STR, TW_GIT_REVISION, ctime(&StartupTime), getpid());'
+assert old in s
+s = s.replace(old, old + '\n\tprintf("Billumia build for hotdog, Android 13-17 support, TWRP android-12.1 base branch\\n");', 1)
+p.write_text(s); print('base branch log OK')
+
+# 17. Timing log + PIN freeze fix. Log shows heavy work right after unlock
+#     on GUI thread: Update_System_Details -> /data folder-size walk over
+#     ~56GB. First pass now uses statfs Used (Size-Free) and defers the
+#     exact walk to later refreshes; every stage logs elapsed ms so the
+#     next live test proves where time goes.
+p = rec / 'partition.cpp'; s = p.read_text()
+old = """	if (Has_Data_Media) {
+		if (Mount(Display_Error)) {
+			Used = backup_exclusions.Get_Folder_Size(Mount_Point);"""
+new = """	if (Has_Data_Media) {
+		if (Mount(Display_Error)) {
+			static bool bh_first_data_size = true;
+			if (bh_first_data_size) {
+				// Billumia: defer exact folder walk; it froze the
+				// screen 8-10s after PIN unlock. statfs approx now,
+				// exact size on the next refresh (Backup page etc).
+				bh_first_data_size = false;
+				Used = (Size > Free) ? (Size - Free) : 0;
+				LOGINFO("Data size deferred walk, approx used %lluMB\\n",
+					(unsigned long long)(Used / 1048576LLU));
+			} else {
+			Used = backup_exclusions.Get_Folder_Size(Mount_Point);
+			}"""
+assert old in s, 'data media size block not found'
+s = s.replace(old, new, 1)
+p.write_text(s); print('data size defer OK')
+p = rec / 'partitionmanager.cpp'; s = p.read_text()
+old = """	gui_msg("update_part_details=Updating partition details...");
+	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+		(*iter)->Update_Size(true);"""
+new = """	gui_msg("update_part_details=Updating partition details...");
+	struct timespec bh_ts0;
+	clock_gettime(CLOCK_MONOTONIC, &bh_ts0);
+	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
+		struct timespec bh_p0, bh_p1;
+		clock_gettime(CLOCK_MONOTONIC, &bh_p0);
+		(*iter)->Update_Size(true);
+		clock_gettime(CLOCK_MONOTONIC, &bh_p1);
+		LOGINFO("BH-TIMING Update_Size %s %ldms\\n", (*iter)->Mount_Point.c_str(),
+			(long)((bh_p1.tv_sec - bh_p0.tv_sec) * 1000 +
+			       (bh_p1.tv_nsec - bh_p0.tv_nsec) / 1000000));"""
+assert old in s, 'update system details head not found'
+s = s.replace(old, new, 1)
+p.write_text(s); print('partition timing OK')
+p = rec / 'twrp.cpp'; s = p.read_text()
+old = '\tDecrypt_Page(skip_decryption, datamedia);'
+assert old in s
+s = s.replace(old, old + '\n\tLOGINFO("BH-TIMING decrypt page done\\n");', 1)
+old = '\tPartitionManager.Output_Partition_Logging();'
+assert old in s
+# Boot time: partition logging dump is not needed before main GUI.
+s = s.replace(old, '\t// Billumia: partition logging dump deferred off boot path', 1)
+old = '\t// Launch the main GUI\n\tgui_start();'
+assert old in s
+s = s.replace(old, '\tLOGINFO("BH-TIMING main GUI start\\n");\n' + old, 1)
+p.write_text(s); print('boot timing + defer logging OK')
+
+# 18. EDL stays only seconds on a working phone unless MSM tool is
+#     already waiting and handshakes in the window (9008 seen 2-3s live,
+#     then normal reboot; command reboot,edl itself is correct). Warn on
+#     the confirm page so the user starts MSM first, then swipes.
+p = rec / 'gui/theme/common/portrait.xml'; s = p.read_text()
+import re as _re2
+s, n = _re2.subn(r'(tw_reboot_param=edl</action>\s*<action function="set">tw_has_action2=0</action>\s*(?:<action function="set">tw_text1=[^<]*</action>\s*<action function="set">tw_text2=[^<]*</action>\s*)?<action function="set">tw_action_text1=)\{@rebooting=Rebooting\.\.\.\}',
+    r'\g<1>EDL exits in seconds unless MSM tool is already waiting. Start MSM first, then swipe.', s)
+assert n == 2, f'edl listitems patched {n}'
+p.write_text(s); print('edl warning OK')
