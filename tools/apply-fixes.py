@@ -423,3 +423,81 @@ s, n = _re2.subn(r'(tw_reboot_param=edl</action>\s*<action function="set">tw_has
     r'\g<1>EDL exits in seconds unless MSM tool is already waiting. Start MSM first, then swipe.', s)
 assert n == 2, f'edl listitems patched {n}'
 p.write_text(s); print('edl warning OK')
+
+# 19. Boot-time log + staged enable (Sir order 2026-12-23 17:05):
+#     kram pakka: boot -> recovery lock -> phone decrypt -> main screen
+#     kaam kare -> bhaari options ek-ek karke jaldi enable, ek saath load
+#     nahi. Har stage BH-TIMING elapsed_ms ke saath log hoga taaki boot
+#     me kitna samay laga pakka nap sakein.
+p = rec / 'twrp.cpp'; s = p.read_text()
+old = 'TWPartitionManager PartitionManager;\nint Log_Offset;'
+new = old + '''
+// Billumia boot timing: elapsed ms since recovery process start.
+static void bh_timing(const char* stage) {
+\tstatic struct timespec bh_start;
+\tstatic bool bh_started = false;
+\tstruct timespec bh_now;
+\tclock_gettime(CLOCK_MONOTONIC, &bh_now);
+\tif (!bh_started) { bh_start = bh_now; bh_started = true; }
+\tlong bh_ms = (bh_now.tv_sec - bh_start.tv_sec) * 1000 +
+\t\t(bh_now.tv_nsec - bh_start.tv_nsec) / 1000000;
+\tLOGINFO("BH-TIMING stage=%s elapsed_ms=%ld\\n", stage, bh_ms);
+}
+// Billumia staged enable: main screen pehle kaam kare, phir bhaari kaam
+// ek-ek karke peeche chalega, ek saath load nahi padega.
+static void bh_staged_enable() {
+\tstd::this_thread::sleep_for(std::chrono::seconds(1));
+\tbh_timing("staged-start");
+\tPartitionManager.Update_System_Details();
+\tbh_timing("partition-details-done");
+\tstd::this_thread::sleep_for(std::chrono::milliseconds(300));
+#ifdef TW_HAS_MTP
+\tif (DataManager::GetIntValue("tw_mtp_enabled") &&
+\t    (!DataManager::GetIntValue(TW_IS_ENCRYPTED) ||
+\t     DataManager::GetIntValue(TW_IS_DECRYPTED))) {
+\t\tLOGINFO("Starting MTP (staged)\\n");
+\t\tif (!PartitionManager.Enable_MTP())
+\t\t\tPartitionManager.Disable_MTP();
+\t\telse
+\t\t\tgui_msg("mtp_enabled=MTP Enabled");
+\t}
+\tbh_timing("mtp-done");
+#endif
+\tbh_timing("staged-done");
+}'''
+assert old in s and 'bh_timing' not in s
+s = s.replace(old, new, 1)
+# boot-start right after Starting TWRP line (section 16 added a printf after)
+old = 'printf("Billumia build for hotdog, Android 13-17 support, TWRP android-12.1 base branch\\n");'
+assert old in s
+s = s.replace(old, old + '\n\tbh_timing("boot-start");', 1)
+# lock gate start/unlocked around hard loop (section 4c)
+old = '\tDataManager::SetValue("tw_bh_unlocked", 0);'
+assert old in s
+s = s.replace(old, '\tbh_timing("lock-gate-start");\n' + old, 1)
+old = '\tDecrypt_Page(skip_decryption, datamedia);'
+assert old in s
+s = s.replace(old, '\tbh_timing("lock-unlocked");\n\tbh_timing("decrypt-start");\n' + old, 1)
+# decrypt-done + main GUI start: upgrade section 17 plain logs to elapsed
+s = s.replace('LOGINFO("BH-TIMING decrypt page done\\n");',
+              'bh_timing("decrypt-done");', 1)
+s = s.replace('LOGINFO("BH-TIMING main GUI start\\n");',
+              'bh_timing("main-gui-start");', 1)
+assert 'bh_timing("decrypt-done")' in s and 'bh_timing("main-gui-start")' in s
+# Decrypt_Page synchronous partition-details -> staged thread karega
+old = '\t\t\tPartitionManager.Update_System_Details();\n\t\t} else if (DataManager::GetIntValue(TW_CRYPTO_PWTYPE) != 0) {'
+assert old in s, 'decrypt skip update anchor'
+s = s.replace(old, '\t\t\tLOGINFO("Partition details deferred to staged enable\\n");\n\t\t} else if (DataManager::GetIntValue(TW_CRYPTO_PWTYPE) != 0) {', 1)
+old = '\t} else if (datamedia) {\n\t\tPartitionManager.Update_System_Details();'
+assert old in s, 'datamedia update anchor'
+s = s.replace(old, '\t} else if (datamedia) {\n\t\tLOGINFO("Partition details deferred to staged enable\\n");', 1)
+# Synchronous MTP enable -> staged (crash-check logic waisa hi rahega,
+# sirf asal Enable_MTP peeche chalega)
+old = '\t\tLOGINFO("Starting MTP\\n");\n\t\tif (!PartitionManager.Enable_MTP())\n\t\t\tPartitionManager.Disable_MTP();\n\t\telse\n\t\t\tgui_msg("mtp_enabled=MTP Enabled");'
+assert old in s, 'mtp sync anchor'
+s = s.replace(old, '\t\tLOGINFO("MTP deferred to staged enable\\n");', 1)
+# Launch staged thread just before main GUI: screen pehle, kaam peeche
+old = '\tbh_timing("main-gui-start");\n\t// Launch the main GUI\n\tgui_start();'
+assert old in s, 'main gui anchor'
+s = s.replace(old, '\tbh_timing("main-gui-start");\n\tstd::thread(bh_staged_enable).detach();\n\t// Launch the main GUI\n\tgui_start();', 1)
+p.write_text(s); print('boot timing + staged enable OK')
