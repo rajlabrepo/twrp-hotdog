@@ -129,7 +129,7 @@ int GUIAction::bhlock(std::string arg)
 			DataManager::SetValue("tw_bh_result", "ok");
 		} else {
 			LOGINFO("Recovery lock: wrong PIN\n");
-			sleep(2); // slow down guessing
+			::sleep(2); // slow down guessing
 		}
 		return 0;
 	}
