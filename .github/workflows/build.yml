@@ -27,13 +27,13 @@ jobs:
       - name: Restore ccache
         uses: actions/cache@v4
         with:
-          path: .ccache
+          path: twrp/out/.ccache
           key: twrp-ccache-${{ hashFiles('tools/apply-fixes.py', 'patches/**', 'device-tree/**') }}
           restore-keys: |
             twrp-ccache-
       - name: Sync TWRP source
         run: |
-          mkdir twrp && cd twrp
+          mkdir -p twrp && cd twrp
           ~/bin/repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
           ~/bin/repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
       - name: Place device tree
@@ -52,7 +52,7 @@ jobs:
           cd twrp
           export ALLOW_MISSING_DEPENDENCIES=true
           export USE_CCACHE=1
-          export CCACHE_DIR=$GITHUB_WORKSPACE/.ccache
+          export CCACHE_DIR=$GITHUB_WORKSPACE/twrp/out/.ccache
           export CCACHE_EXEC=/usr/bin/ccache
           export CCACHE_COMPRESS=1
           mkdir -p $CCACHE_DIR/tmp && chmod -R u+w $CCACHE_DIR
