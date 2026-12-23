@@ -13,14 +13,14 @@
 			<action>
 				<conditions>
 					<condition var1="tw_bh_lock_set" var2="1"/>
-					<condition var1="tw_bh_type" op="=" var2="password"/>
+					<condition var1="tw_bh_type_num" var2="1"/>
 				</conditions>
 				<action function="page">bhlock_pw</action>
 			</action>
 			<action>
 				<conditions>
 					<condition var1="tw_bh_lock_set" var2="1"/>
-					<condition var1="tw_bh_type" op="=" var2="gesture"/>
+					<condition var1="tw_bh_type_num" var2="2"/>
 				</conditions>
 				<action function="page">bhlock_gesture</action>
 			</action>
@@ -48,6 +48,14 @@
 				<text>Wrong lock, please try again!</text>
 			</text>
 			<template name="keyboardnum"/>
+			<action>
+				<touch key="back"/>
+				<action function="page">bhlock</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">bhlock</action>
+			</action>
 		</page>
 
 		<page name="bhlock_pw">
@@ -76,6 +84,14 @@
 				<text>Wrong lock, please try again!</text>
 			</text>
 			<template name="keyboardtemplate"/>
+			<action>
+				<touch key="back"/>
+				<action function="page">bhlock</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">bhlock</action>
+			</action>
 		</page>
 
 		<page name="bhlock_gesture">
@@ -95,6 +111,19 @@
 				<data name="tw_bh_pin"/>
 				<action function="page">bhlock_try</action>
 			</patternpassword>
+			<text style="text_m_fail">
+				<condition var1="tw_bh_fail" var2="1"/>
+				<placement x="%center_x%" y="%row4_y%" placement="5"/>
+				<text>Wrong lock, please try again!</text>
+			</text>
+			<action>
+				<touch key="back"/>
+				<action function="page">bhlock</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">bhlock</action>
+			</action>
 		</page>
 
 		<page name="bhlock_try">
@@ -103,7 +132,7 @@
 				<action function="bhlock">unlock</action>
 			</action>
 			<action>
-				<condition var1="tw_bh_result" op="=" var2="ok"/>
+				<condition var1="tw_bh_unlocked" var2="1"/>
 				<actions>
 					<action function="set">tw_bh_fail=0</action>
 					<action function="set">tw_page_done=1</action>
@@ -112,8 +141,8 @@
 			</action>
 			<action>
 				<conditions>
-					<condition var1="tw_bh_result" op="!=" var2="ok"/>
-					<condition var1="tw_bh_type" op="=" var2="password"/>
+					<condition var1="tw_bh_unlocked" var2="0"/>
+					<condition var1="tw_bh_type_num" var2="1"/>
 				</conditions>
 				<actions>
 					<action function="set">tw_bh_fail=1</action>
@@ -122,8 +151,8 @@
 			</action>
 			<action>
 				<conditions>
-					<condition var1="tw_bh_result" op="!=" var2="ok"/>
-					<condition var1="tw_bh_type" op="=" var2="gesture"/>
+					<condition var1="tw_bh_unlocked" var2="0"/>
+					<condition var1="tw_bh_type_num" var2="2"/>
 				</conditions>
 				<actions>
 					<action function="set">tw_bh_fail=1</action>
@@ -132,14 +161,21 @@
 			</action>
 			<action>
 				<conditions>
-					<condition var1="tw_bh_result" op="!=" var2="ok"/>
-					<condition var1="tw_bh_type" op="!=" var2="password"/>
-					<condition var1="tw_bh_type" op="!=" var2="gesture"/>
+					<condition var1="tw_bh_unlocked" var2="0"/>
+					<condition var1="tw_bh_type_num" var2="0"/>
 				</conditions>
 				<actions>
 					<action function="set">tw_bh_fail=1</action>
 					<action function="page">bhlock</action>
 				</actions>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">bhlock</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">bhlock</action>
 			</action>
 		</page>
 
@@ -174,7 +210,7 @@
 				<placement x="%indent%" y="%row8_y%"/>
 				<text>Set / Change Recovery PIN</text>
 				<actions>
-					<action function="set">tw_bh_newtype=pin</action>
+					<action function="set">tw_bh_newtype_num=0</action>
 					<action function="page">bhlock_set</action>
 				</actions>
 			</button>
@@ -182,7 +218,7 @@
 				<placement x="%indent%" y="%row11a_y%"/>
 				<text>Set / Change Recovery Password</text>
 				<actions>
-					<action function="set">tw_bh_newtype=password</action>
+					<action function="set">tw_bh_newtype_num=1</action>
 					<action function="page">bhlock_set_pw</action>
 				</actions>
 			</button>
@@ -190,7 +226,7 @@
 				<placement x="%indent%" y="%row15_y%"/>
 				<text>Set / Change Recovery Pattern</text>
 				<actions>
-					<action function="set">tw_bh_newtype=gesture</action>
+					<action function="set">tw_bh_newtype_num=2</action>
 					<action function="page">bhlock_gesture_set</action>
 				</actions>
 			</button>
@@ -373,28 +409,27 @@
 				<action function="bhlock">set</action>
 			</action>
 			<action>
-				<condition var1="tw_bh_result" op="=" var2="ok"/>
+				<condition var1="tw_bh_set_result" var2="1"/>
 				<action function="page">bhlock_settings</action>
 			</action>
 			<action>
 				<conditions>
-					<condition var1="tw_bh_result" op="!=" var2="ok"/>
-					<condition var1="tw_bh_newtype" op="=" var2="password"/>
+					<condition var1="tw_bh_set_result" var2="0"/>
+					<condition var1="tw_bh_newtype_num" var2="1"/>
 				</conditions>
 				<action function="page">bhlock_set_pw</action>
 			</action>
 			<action>
 				<conditions>
-					<condition var1="tw_bh_result" op="!=" var2="ok"/>
-					<condition var1="tw_bh_newtype" op="=" var2="gesture"/>
+					<condition var1="tw_bh_set_result" var2="0"/>
+					<condition var1="tw_bh_newtype_num" var2="2"/>
 				</conditions>
 				<action function="page">bhlock_gesture_set</action>
 			</action>
 			<action>
 				<conditions>
-					<condition var1="tw_bh_result" op="!=" var2="ok"/>
-					<condition var1="tw_bh_newtype" op="!=" var2="password"/>
-					<condition var1="tw_bh_newtype" op="!=" var2="gesture"/>
+					<condition var1="tw_bh_set_result" var2="0"/>
+					<condition var1="tw_bh_newtype_num" var2="0"/>
 				</conditions>
 				<action function="page">bhlock_set</action>
 			</action>

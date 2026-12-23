@@ -102,11 +102,21 @@ p.write_text(s); print('bhlock action OK')
 # 4c. Boot gate: lock page before decrypt page / main GUI / MTP start
 p = rec / 'twrp.cpp'; s = p.read_text()
 old = '\tDecrypt_Page(skip_decryption, datamedia);'
-new = ('\t// Billumia recovery lock: own PIN gate before decrypt and main GUI.\n'
-       '\t// No PIN set -> page exits immediately. Wrong PIN -> stays locked.\n'
-       '\tif (gui_startPage("bhlock", 1, 1) != 0) {\n'
-       '\t\tLOGERR("Failed to start recovery lock GUI page.\\n");\n'
-       '\t}\n' + old)
+new = ('\t// Billumia recovery lock: own lock gate before decrypt, main GUI\n'
+       '\t// and MTP. Hard loop in C++, not theme flow alone: while a lock is\n'
+       '\t// set and the correct lock was not entered, the lock page runs\n'
+       '\t// again. Wrong PIN/password/pattern can never reach decrypt/main.\n'
+       '\t// No lock set -> check clears lock_set and page exits immediately.\n'
+       '\tDataManager::SetValue("tw_bh_unlocked", 0);\n'
+       '\tDataManager::SetValue("tw_bh_lock_set", 1); // fail closed\n'
+       '\tDataManager::SetValue("tw_bh_fail", 0);\n'
+       '\tdo {\n'
+       '\t\tif (gui_startPage("bhlock", 1, 1) != 0) {\n'
+       '\t\t\tLOGERR("Failed to start recovery lock GUI page.\\n");\n'
+       '\t\t\tbreak;\n'
+       '\t\t}\n'
+       '\t} while (DataManager::GetIntValue("tw_bh_lock_set") != 0 &&\n'
+       '\t         DataManager::GetIntValue("tw_bh_unlocked") == 0);\n' + old)
 assert old in s and 'bhlock' not in s
 s = s.replace(old, new, 1)
 p.write_text(s); print('bhlock boot gate OK')

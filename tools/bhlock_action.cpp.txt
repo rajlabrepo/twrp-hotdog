@@ -90,18 +90,12 @@ std::string bh_hash(const unsigned char salt[16], const std::string& pin) {
 }
 const char* BH_LOCK_FILE = "/metadata/.billuhunter_lock";
 bool bh_mount_metadata() {
-	if (access(BH_LOCK_FILE, F_OK) == 0) return true;
-	PartitionManager.Mount_By_Path("/metadata", true);
-	if (access("/metadata", F_OK) != 0) return false;
-	// If metadata is not mounted the lock file cannot be seen; try direct mount.
-	struct stat st;
-	if (stat("/metadata/.", &st) == 0) {
-		// mounted or plain dir; attempt mount only if file check needs it
-	}
-	return true;
+	// Fail closed: an unmounted /metadata must never look like "no lock".
+	if (PartitionManager.Is_Mounted_By_Path("/metadata")) return true;
+	return PartitionManager.Mount_By_Path("/metadata", true);
 }
 bool bh_read(std::string& salt_hex, std::string& hash_hex, std::string* type_out = nullptr) {
-	bh_mount_metadata();
+	if (!bh_mount_metadata()) return false;
 	std::ifstream in(BH_LOCK_FILE);
 	std::string ver, type = "pin";
 	if (!(in >> ver)) return false;
@@ -115,7 +109,6 @@ bool bh_read(std::string& salt_hex, std::string& hash_hex, std::string* type_out
 
 int GUIAction::bhlock(std::string arg)
 {
-	DataManager::SetValue("tw_bh_result", "fail");
 	if (arg.rfind("gesture_add", 0) == 0) {
 		std::string cur; bool second = arg.size() > 11 && arg[11] == '2';
 		std::string var = second ? "tw_bh_pin2" : "tw_bh_pin";
@@ -123,21 +116,29 @@ int GUIAction::bhlock(std::string arg)
 		if (cur.size() < 32) cur += arg.substr(arg.size() - 1);
 		DataManager::SetValue(var, cur);
 		DataManager::SetValue(second ? "tw_bh_display2" : "tw_bh_display", std::string(cur.size(), '*'));
-		DataManager::SetValue("tw_bh_result", "ok");
 		return 0;
 	}
 	if (arg == "gesture_clear" || arg == "gesture_clear2") {
 		bool second = arg == "gesture_clear2";
 		DataManager::SetValue(second ? "tw_bh_pin2" : "tw_bh_pin", "");
 		DataManager::SetValue(second ? "tw_bh_display2" : "tw_bh_display", "");
-		DataManager::SetValue("tw_bh_result", "ok");
 		return 0;
 	}
 	if (arg == "check") {
 		std::string s, h, type = "pin";
-		DataManager::SetValue("tw_bh_lock_set", bh_read(s, h, &type) ? 1 : 0);
-		DataManager::SetValue("tw_bh_type", type);
-		DataManager::SetValue("tw_bh_result", "ok");
+		bool mounted = bh_mount_metadata();
+		bool exists = mounted && access(BH_LOCK_FILE, F_OK) == 0;
+		bool ok = exists && bh_read(s, h, &type);
+		int type_num = (ok && type == "password") ? 1 :
+		               (ok && type == "gesture") ? 2 : 0;
+		// Type first, lock_set last: setting a variable fires conditional
+		// page actions immediately, so redirects must see final values.
+		// Never touch tw_bh_unlocked here. The old code set a shared
+		// result=ok in check; after a wrong entry redirected back here,
+		// the still-running bhlock_try page loop then read ok and opened
+		// main. Fail closed if /metadata cannot mount or file is corrupt.
+		DataManager::SetValue("tw_bh_type_num", type_num);
+		DataManager::SetValue("tw_bh_lock_set", (!mounted || exists) ? 1 : 0);
 		return 0;
 	}
 	if (arg == "unlock") {
@@ -146,12 +147,22 @@ int GUIAction::bhlock(std::string arg)
 		DataManager::SetValue("tw_bh_pin", "");
 		DataManager::SetValue("tw_bh_display", "");
 		unsigned char salt[16];
-		if (bh_read(s, h) && bh_unhex(s, salt, 16) && bh_hash(salt, pin) == h) {
+		// Decide first, publish last. Setting a result variable fires
+		// conditional page actions at once; publishing fail before the
+		// hash check redirected mid-check and let the outer page loop
+		// continue with overwritten state. tw_bh_unlocked is written
+		// only here (and cleared at boot), never by check/set/remove.
+		bool ok = bh_read(s, h) && bh_unhex(s, salt, 16) &&
+		          bh_hash(salt, pin) == h;
+		if (ok) {
 			LOGINFO("Recovery lock unlocked\n");
-			DataManager::SetValue("tw_bh_result", "ok");
+			DataManager::SetValue("tw_bh_fail", 0);
+			DataManager::SetValue("tw_bh_unlocked", 1);
 		} else {
-			LOGINFO("Recovery lock: wrong PIN\n");
-			::sleep(2); // slow down guessing
+			LOGINFO("Recovery lock: wrong lock\n");
+			::sleep(2); // slow down guessing, stay on try page meanwhile
+			DataManager::SetValue("tw_bh_fail", 1);
+			DataManager::SetValue("tw_bh_unlocked", 0);
 		}
 		return 0;
 	}
@@ -163,34 +174,46 @@ int GUIAction::bhlock(std::string arg)
 		DataManager::SetValue("tw_bh_pin2", "");
 		DataManager::SetValue("tw_bh_display", "");
 		DataManager::SetValue("tw_bh_display2", "");
-		if (pin.size() < 4 || pin != pin2) return 0;
-		bh_mount_metadata();
+		// Publish set_result only at the end (see unlock note above).
+		bool ok = pin.size() >= 4 && pin == pin2 && bh_mount_metadata();
 		unsigned char salt[16];
-		int fd = open("/dev/urandom", O_RDONLY);
-		if (fd < 0 || read(fd, salt, 16) != 16) { if (fd >= 0) close(fd); return 0; }
-		close(fd);
-		std::ofstream out(BH_LOCK_FILE, std::ios::trunc);
-		if (!out) return 0;
-		std::string type; DataManager::GetValue("tw_bh_newtype", type);
-		if (type != "password" && type != "gesture") type = "pin";
-		out << "v2 " << type << " " << bh_hex(salt, 16) << " " << bh_hash(salt, pin) << "\n";
-		out.close();
-		chmod(BH_LOCK_FILE, 0600);
-		sync();
-		LOGINFO("Recovery lock set\n");
-		DataManager::SetValue("tw_bh_lock_set", 1);
-		DataManager::SetValue("tw_bh_result", "ok");
+		int fd = ok ? open("/dev/urandom", O_RDONLY) : -1;
+		if (ok && (fd < 0 || read(fd, salt, 16) != 16)) ok = false;
+		if (fd >= 0) close(fd);
+		int type_num = DataManager::GetIntValue("tw_bh_newtype_num");
+		if (type_num < 0 || type_num > 2) type_num = 0;
+		const char* type = type_num == 1 ? "password" :
+		                   type_num == 2 ? "gesture" : "pin";
+		if (ok) {
+			std::ofstream out(BH_LOCK_FILE, std::ios::trunc);
+			if (!out) {
+				ok = false;
+			} else {
+				out << "v2 " << type << " " << bh_hex(salt, 16) << " "
+				    << bh_hash(salt, pin) << "\n";
+				out.close();
+				chmod(BH_LOCK_FILE, 0600);
+				sync();
+			}
+		}
+		if (ok) {
+			LOGINFO("Recovery lock set\n");
+			DataManager::SetValue("tw_bh_type_num", type_num);
+			DataManager::SetValue("tw_bh_lock_set", 1);
+			DataManager::SetValue("tw_bh_fail", 0);
+		}
+		DataManager::SetValue("tw_bh_set_result", ok ? 1 : 0);
 		return 0;
 	}
 	if (arg == "remove") {
-		bh_mount_metadata();
-		unlink(BH_LOCK_FILE);
-		sync();
-		LOGINFO("Recovery lock PIN removed\n");
-		DataManager::SetValue("tw_bh_lock_set", 0);
-		DataManager::SetValue("tw_bh_result", "ok");
+		if (bh_mount_metadata()) {
+			unlink(BH_LOCK_FILE);
+			sync();
+			LOGINFO("Recovery lock removed\n");
+			DataManager::SetValue("tw_bh_lock_set", 0);
+			DataManager::SetValue("tw_bh_fail", 0);
+		}
 		return 0;
 	}
 	return 0;
 }
-
