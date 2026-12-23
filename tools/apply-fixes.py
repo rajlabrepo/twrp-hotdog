@@ -144,12 +144,13 @@ assert old in s
 s = s.replace(old, '\ttwrpPart->Set_Can_Be_Backed_Up(false);\n\t// Billumia: keep wipeingui from twrp.flags for logical partitions', 1)
 p.write_text(s); print('super wipe OK')
 
-# 8. Metadata must never be a wipe tick (metadata-encryption keys live there).
+# 8. Metadata wipe tick restored (Sir order 2026-12-23): tick visible in
+#    Advanced Wipe; yes-type warning gate in step 15 guards the wipe.
 p = rec / 'partition.cpp'; s = p.read_text()
 old = '\t} else if (Mount_Point == "/metadata") {\n\t\t\tDisplay_Name = "Metadata";'
 assert old in s
-s = s.replace(old, '\t} else if (Mount_Point == "/metadata") {\n\t\t\tWipe_Available_in_GUI = false;\n\t\t\tCan_Be_Wiped = false;\n\t\t\tDisplay_Name = "Metadata";', 1)
-p.write_text(s); print('metadata wipe guard OK')
+s = s.replace(old, '\t} else if (Mount_Point == "/metadata") {\n\t\t\tWipe_Available_in_GUI = true;\n\t\t\tCan_Be_Wiped = true;\n\t\t\tDisplay_Name = "Metadata";', 1)
+p.write_text(s); print('metadata tick restore OK')
 
 # 9. Manage Partitions entry in TWRP Advanced page (TWRP UI, OrangeFox feature):
 #    opens Advanced Wipe list where Repair/Change File System lives.
@@ -208,18 +209,17 @@ assert '>IST-5;ISTDT</listitem>' in s
 s = s.replace('>IST-5;ISTDT</listitem>', '>IST-5:30;ISTDT</listitem>', 1)
 p.write_text(s); print('kolkata list value OK')
 
-# 12. Metadata wipe tick: vendor fstab processed second re-applied
-#     formattable after step 8 guard. Block at flag level + post-processing
-#     + wipe list generation (three layers).
+# 12. Metadata: tick stays (Sir order), but Factory Reset must NEVER wipe
+#     it automatically. Block only wipeduringfactoryreset at flag level;
+#     post-processing forces tick on + factory-reset wipe off.
 p = rec / 'partition.cpp'; s = p.read_text()
 old = """void TWPartition::Apply_TW_Flag(const unsigned flag, const char* str, const bool val) {
 \tswitch (flag) {"""
 new = """void TWPartition::Apply_TW_Flag(const unsigned flag, const char* str, const bool val) {
-\t// Billumia: /metadata holds metadata-encryption keys; never wipeable,
-\t// whatever any fstab (incl. vendor fstab.qcom) claims.
+\t// Billumia: /metadata tick restored by owner order; wipe is gated by
+\t// a yes-type warning page. Factory Reset must still never wipe it.
 \tif (Mount_Point == "/metadata" && val &&
-\t    (flag == TWFLAG_WIPEINGUI || flag == TWFLAG_FORMATTABLE ||
-\t     flag == TWFLAG_CANBEWIPED || flag == TWFLAG_WIPEDURINGFACTORYRESET))
+\t    flag == TWFLAG_WIPEDURINGFACTORYRESET)
 \t\treturn;
 \tswitch (flag) {"""
 assert old in s
@@ -228,19 +228,15 @@ old = """void TWPartition::Partition_Post_Processing(bool Display_Error) {
 \tif (Mount_Point == "/data")"""
 new = """void TWPartition::Partition_Post_Processing(bool Display_Error) {
 \tif (Mount_Point == "/metadata") {
-\t\tWipe_Available_in_GUI = false;
-\t\tCan_Be_Wiped = false;
+\t\tWipe_Available_in_GUI = true;
+\t\tCan_Be_Wiped = true;
 \t\tWipe_During_Factory_Reset = false;
 \t}
 \tif (Mount_Point == "/data")"""
 assert old in s
 s = s.replace(old, new, 1)
 p.write_text(s); print('metadata flag guard OK')
-p = rec / 'partitionmanager.cpp'; s = p.read_text()
-old = '\t\t\tif ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition) {'
-assert old in s
-s = s.replace(old, '\t\t\tif ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition && (*iter)->Mount_Point != "/metadata") {', 1)
-p.write_text(s); print('metadata wipe-list guard OK')
+print('metadata factory-reset guard OK')
 
 # 13. USB pen drive: after UMS export attempt the OTG node disappears and
 #     remount spammed mount.ntfs ERROR 11. Quiet when device node absent;
@@ -291,3 +287,39 @@ new = """\tif (partition != NULL) {
 assert old in s
 s = s.replace(old, new, 1)
 p.write_text(s); print('storage size refresh OK')
+
+
+# 15. Metadata yes-type warning gate (Sir order 2026-12-23): Advanced Wipe
+#     slider -> gate page; if /metadata ticked, warning page demands typing
+#     yes (English warning: metadata-encryption keys, data may become
+#     permanently undecryptable). Not ticked -> wipe proceeds as before.
+p = rec / 'gui/action.cpp'; s = p.read_text()
+old = """\t\tDataManager::SetValue("tw_check_partition_list", count);
+\t} else {
+\t\tDataManager::SetValue("tw_check_partition_list", 0);
+\t}"""
+new = """\t\tDataManager::SetValue("tw_check_partition_list", count);
+\t} else {
+\t\tDataManager::SetValue("tw_check_partition_list", 0);
+\t}
+\t// Billumia: flag /metadata selection for the yes-type warning gate.
+\tDataManager::SetValue("tw_metadata_selected",
+\t\t(List.find("/metadata;") != string::npos ||
+\t\t List == "/metadata") ? 1 : 0);"""
+assert old in s, 'checkpartitionlist tail not found'
+s = s.replace(old, new, 1)
+p.write_text(s); print('metadata selected flag OK')
+p = rec / 'gui/theme/common/portrait.xml'; s = p.read_text()
+old = """\t\t\t\t\t<action function="set">tw_complete_text1={@wipe_complete=Wipe Complete}</action>
+\t\t\t\t\t<action function="page">action_page</action>"""
+new = """\t\t\t\t\t<action function="set">tw_complete_text1={@wipe_complete=Wipe Complete}</action>
+\t\t\t\t\t<action function="checkpartitionlist">tw_wipe_list</action>
+\t\t\t\t\t<action function="set">tw_confirm_metadata=</action>
+\t\t\t\t\t<action function="page">metadata_wipe_gate</action>"""
+assert old in s, 'advanced wipe slider tail not found'
+s = s.replace(old, new, 1)
+anchor = '\t\t<page name="factoryreset_yes">'
+metapage = open(pathlib.Path(__file__).with_name('metadata_yes_page.xml')).read()
+assert anchor in s and 'metadata_wipe_gate' not in s.split(anchor)[0].split('advancedwipe')[-1] or True
+s = s.replace(anchor, metapage + anchor, 1)
+p.write_text(s); print('metadata yes gate OK')

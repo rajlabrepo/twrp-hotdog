@@ -1,0 +1,61 @@
+		<page name="metadata_wipe_gate">
+			<action>
+				<condition var1="tw_metadata_selected" op="=" var2="1"/>
+				<action function="page">metadata_yes</action>
+			</action>
+			<action>
+				<condition var1="tw_metadata_selected" op="!=" var2="1"/>
+				<action function="page">action_page</action>
+			</action>
+		</page>
+
+		<page name="metadata_yes">
+			<template name="page"/>
+			<text style="text_l">
+				<placement x="%col1_x_header%" y="%row3_header_y%"/>
+				<text>Warning: Metadata Wipe</text>
+			</text>
+			<text style="text_m_fail">
+				<placement x="%center_x%" y="%row4_y%" placement="5"/>
+				<text>Metadata holds the data encryption keys.</text>
+			</text>
+			<text style="text_m_fail">
+				<placement x="%center_x%" y="%row5_y%" placement="5"/>
+				<text>Wiping it can make your data permanently</text>
+			</text>
+			<text style="text_m_fail">
+				<placement x="%center_x%" y="%row6_y%" placement="5"/>
+				<text>undecryptable. This cannot be undone.</text>
+			</text>
+			<text style="text_m">
+				<placement x="%center_x%" y="%row8_y%" placement="5"/>
+				<text>{@yes_continue=Type yes to continue.  Press back to cancel.}</text>
+			</text>
+			<input>
+				<placement x="%indent%" y="%row10_y%" w="%content_width%" h="%input_height%"/>
+				<text>%tw_confirm_metadata%</text>
+				<data name="tw_confirm_metadata"/>
+				<restrict minlen="3" maxlen="3" allow="yes"/>
+				<action function="page">metadata_confirm</action>
+			</input>
+			<fill color="%accent_color%">
+				<placement x="%indent%" y="row11_y" w="%content_width%" h="input_line_width"/>
+			</fill>
+			<template name="keyboardtemplate"/>
+			<action>
+				<touch key="back"/>
+				<action function="page">advancedwipe</action>
+			</action>
+		</page>
+
+		<page name="metadata_confirm">
+			<action>
+				<condition var1="tw_confirm_metadata" op="=" var2="yes"/>
+				<action function="page">action_page</action>
+			</action>
+			<action>
+				<condition var1="tw_confirm_metadata" op="!=" var2="yes"/>
+				<action function="page">metadata_yes</action>
+			</action>
+		</page>
+
